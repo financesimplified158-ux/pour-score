@@ -1,0 +1,68 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>POUR Score app</title>
+<meta name="claude:search" content="Mobile app prototype for dairy farmers. Enter milk pouring behaviour, give consent, and see an illustrative credit score, the reasons behind it and a loan offer repaid from the milk bill.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#eef2f9;--card:#fff;--ink:#0f2148;--mut:#56627f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1530;--card:#16264f;--ink:#eef2ff;--mut:#aab6d8}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1530;--card:#16264f;--ink:#eef2ff;--mut:#aab6d8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:430px;margin:auto;padding:14px 14px 90px}
+h1{font-size:20px;margin:4px 0}small,p{color:var(--mut)}
+.c{background:var(--card);border-radius:18px;padding:16px;margin:12px 0}
+button{font:inherit;border:0;border-radius:12px;padding:11px;background:#139a94;color:#fff;cursor:pointer}
+.row{display:flex;gap:8px}.row button{flex:1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mut)}nav .on{color:var(--ink);font-weight:700;box-shadow:inset 0 3px #f5b50f}
+input[type=range]{width:100%}b{float:right}
+svg{width:100%}#s{font:800 52px system-ui;fill:var(--ink)}
+h2{font-size:15px;margin:12px 0 0}
+</style>
+<main><h1>POUR Score</h1><small>Prototype. Scores and offers are illustrative.</small>
+<div id="v0">
+<div class="c"><label for="mid">Enter DCS Member ID</label><div class="row" style="margin:6px 0"><input id="mid" inputmode="numeric" maxlength="5" placeholder="e.g., 00417" style="flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid #8886;background:var(--bg);color:var(--ink)"><button id="go" style="flex:none">Fetch Record</button></div><div class="row" style="margin-bottom:10px"><button data-id="00417">00417</button><button data-id="00182">00182</button><button data-id="00563">00563</button></div><label><input type="checkbox" id="ok"> DPDP consent: I allow my pouring records to be used to work out my score. I can withdraw this at any time.</label><p id="err" role="status" style="margin:6px 0 0"></p></div>
+<div class="c" id="card" hidden></div>
+<div class="c"><svg viewBox="0 0 200 120" role="img" aria-label="Score gauge"><path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="#8883" stroke-width="16"/><path id="arc" d="M20 100A80 80 0 0 1 180 100" fill="none" stroke-width="16" pathLength="100"/><text id="s" x="100" y="98" text-anchor="middle"></text></svg><p id="band" style="text-align:center"></p></div></div>
+<div id="v1" hidden><div class="c" id="in"></div></div>
+<div id="v2" hidden><div class="c" id="why"></div></div>
+<div id="v3" hidden><div class="c" id="loan"></div></div></main>
+<nav><button class="on">Score</button><button>Records</button><button>Why</button><button>Loan</button></nav>
+<script>
+const M={"mean": [81.85135989915855, 6.613574632510668, 8.215282211543947, -0.17954282298586174, 7.0207849297964176, 3.0023018607694385, 5.0311700250132665, 89.12141211164696], "sd": [10.808382163697587, 5.689394748756694, 4.157853796136908, 9.431105507607654, 2.2151984032540915, 0.9436775871476486, 3.4843236713968775, 8.210251945738186], "coef": [-0.35809907992772, 0.07814213781771119, 0.010339126946105585, -0.17981716306624845, 0.18083107803030876, 0.1512884618506284, -0.24136363055927082, -0.42227801470481546], "b0": -3.07634124220153, "base": 0.0671};
+const F=[["Shifts poured (%)",30,100,82],["Longest gap (days)",0,60,5],["Litres a day",1,40,7],["Trend vs season (%)",-40,40,0],["Fat variation (%)",1.5,18,7],["SNF variation (%)",.8,8,3],["Years as member",.2,30,4],["Past deductions repaid (%)",40,100,90]];
+const P=["Punctuality","Output","Uniformity","Relationship"],$=i=>document.getElementById(i);
+F.forEach((f,i)=>{if(i%2==0)$("in").insertAdjacentHTML("beforeend",`<h2>${P[i/2]}</h2>`);
+$("in").insertAdjacentHTML("beforeend",`<label>${f[0]}<b id="n${i}"></b><input type="range" id="r${i}" min="${f[1]}" max="${f[2]}" step="0.1" value="${f[3]}"></label>`)});
+function run(){const x=F.map((f,i)=>+$("r"+i).value);x.forEach((v,i)=>$("n"+i).textContent=v);
+if(!$("ok").checked||!on){$("s").textContent="–";$("arc").style.stroke="none";$("band").textContent="Give consent and fetch a record.";$("why").textContent=$("loan").textContent="Fetch a record on the Score tab first.";return}
+const t=x.map((v,i)=>M.coef[i]*(v-M.mean[i])/M.sd[i]),z=M.b0+t.reduce((a,b)=>a+b),p=1/(1+Math.exp(-z)),k=50/Math.LN2;
+const s=Math.round(Math.max(300,Math.min(900,650-k*(z-Math.log(M.base/(1-M.base))))));
+const B=p<.02?["A",1,7,3,"#2eaa62"]:p<.05?["B",.8,8.5,4,"#139a94"]:p<.1?["C",.5,9.85,5.5,"#f5b50f"]:null;
+$("s").textContent=s;$("arc").style.stroke=B?B[4]:"#e44c62";$("arc").style.strokeDasharray=(s-300)/6+" 100";
+$("band").textContent=B?"Band "+B[0]:"Needs review by a loan officer";
+const g=P.map((n,i)=>[n,Math.round(-k*(t[2*i]+t[2*i+1]))]);
+$("why").innerHTML="<h2>Points compared with a typical member</h2>"+g.map(a=>`<p>${a[0]}<b>${a[1]>0?"+":""}${a[1]}</b></p>`).join("");
+if(!B){$("loan").textContent="No automatic offer. Please visit your dairy society for a review.";return}
+const r=B[2]/1200,a=(1-Math.pow(1+r,-12))/r,lim=Math.round(.3*x[2]*58.4*30*a*B[1]/500)*500,emi=Math.round(lim/a),rs=n=>"₹"+n.toLocaleString("en-IN");
+$("loan").innerHTML=`<h2>Illustrative offer</h2><p>Loan up to<b>${rs(lim)}</b></p><p>Interest a year<b>${B[2]}%</b></p><p>Monthly EMI from milk bill<b>${rs(emi)}</b></p><p>Cattle insurance premium<b>${B[3]}%</b></p><button id="ap">Request this loan</button><p id="msg" role="status"></p>`;
+$("ap").onclick=()=>$("msg").textContent="Prototype: no request was sent."}
+document.querySelectorAll("nav button").forEach((b,i,all)=>b.onclick=()=>all.forEach((o,j)=>{o.className=i==j?"on":"";$("v"+j).hidden=i!=j}));
+var on=false;
+const R={"00417":{v:[94,2,12.5,4,6,2.4,9,97],since:"2017 · 9 years",herd:"IN-GJ-00417-01 (2 buffaloes verified · 1 active NLM policy)",pour:"15 Dec · AM · 6.5 L · Fat 6.1% / SNF 8.6% · ₹379.60 UPI credited"},
+"00182":{v:[82,5,7,0,7,3,4,90],since:"2022 · 4 years",herd:"IN-GJ-00182-01 (1 buffalo verified · no active NLM policy)",pour:"15 Dec · AM · 3.5 L · Fat 6.4% / SNF 8.8% · ₹213.50 UPI credited"},
+"00563":{v:[68,14,4,-8,9.5,4,2,82],since:"2024 · 2 years",herd:"IN-GJ-00563-01 (1 buffalo verified · no active NLM policy)",pour:"13 Dec · PM · 2.0 L · Fat 5.6% / SNF 8.3% · ₹108.00 UPI credited"}};
+function clear(){on=false;$("card").hidden=true;run()}
+function fetchRec(){const id=$("mid").value.trim(),m=R[id];$("err").textContent="";clear();
+if(!$("ok").checked){$("err").textContent="Tick the consent box first.";return}
+if(!m){$("err").textContent="No record for that ID. Try 00417, 00182 or 00563.";return}
+m.v.forEach((v,i)=>$("r"+i).value=v);on=true;
+$("card").innerHTML=`<small>Sample record (illustrative)</small><h2>Member ID: ${id}</h2><p>Active since ${m.since}</p><p><strong>Linked RFID / Pashu ID:</strong> ${m.herd} (illustrative)</p><p><strong>Last pour:</strong> ${m.pour}</p><span style="display:inline-block;background:#1d7a47;color:#fff;border-radius:20px;padding:4px 12px;font-size:13px">✓ AMCS Verified · Consent Active</span>`;
+$("card").hidden=false;run()}
+$("go").onclick=fetchRec;
+$("mid").onkeydown=e=>{if(e.key=="Enter")fetchRec()};
+$("mid").oninput=()=>{$("err").textContent="";clear()};
+document.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{$("mid").value=b.dataset.id;$("err").textContent="";clear()});
+$("in").oninput=()=>{on=true;$("card").hidden=true;run()};
+$("ok").onchange=()=>{$("err").textContent="";clear()};run();
+</script>
